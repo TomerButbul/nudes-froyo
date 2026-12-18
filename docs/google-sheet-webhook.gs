@@ -36,8 +36,8 @@
 var TABS = {
   waitlist: {
     name: 'Waitlist',
-    headers: ['Submitted', 'Email', 'Name'],
-    row: function (d) { return [new Date(d.submittedAt), d.email, d.name]; }
+    headers: ['Submitted', 'Email', 'Name', 'Phone', 'Consent (email + text)'],
+    row: function (d) { return [new Date(d.submittedAt), d.email, d.fullName || d.name, d.phone, d.consent]; }
   },
   partnership: {
     name: 'Partnerships',

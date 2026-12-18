@@ -40,7 +40,7 @@ async function toEmail(body, formType, email) {
     event: 'New event / collab inquiry', general: 'New message',
   };
   const subject = (subjectMap[formType] || subjectMap.general) + ' — nudes';
-  const fields = ['name', 'email', 'phone', 'company', 'reason', 'event_type', 'preferred_date', 'guests', 'message'];
+  const fields = ['name', 'email', 'phone', 'consent', 'company', 'reason', 'event_type', 'preferred_date', 'guests', 'message'];
   const rows = fields.filter(function (f) { return body[f]; }).map(function (f) {
     return '<tr><td style="padding:4px 14px 4px 0;color:#8a7a6a;font-family:sans-serif;font-size:12px;text-transform:capitalize;vertical-align:top">'
       + f.replace('_', ' ') + '</td><td style="padding:4px 0;font-family:sans-serif;font-size:14px;color:#2A1810">'
@@ -79,16 +79,29 @@ module.exports = async function handler(req, res) {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ ok: false, error: 'A valid email is required.' });
   }
-  if (formType !== 'waitlist' && !name) {
+  if (!name) {
     return res.status(400).json({ ok: false, error: 'Please add your name.' });
+  }
+
+  // "stay in the loop" signups: mobile number + marketing consent are mandatory.
+  const phone = String(body.phone || '').trim();
+  const consent = /^(yes|on|true)$/i.test(String(body.consent || '').trim());
+  if (formType === 'waitlist') {
+    if (phone.replace(/\D/g, '').length < 10) {
+      return res.status(400).json({ ok: false, error: 'Please add a valid mobile number.' });
+    }
+    if (!consent) {
+      return res.status(400).json({ ok: false, error: 'Please tick the box to agree to emails and texts.' });
+    }
   }
 
   const record = {
     formType: formType,
     submittedAt: new Date().toISOString(),
     name: name,
+    consent: consent ? 'yes' : '',
     email: email,
-    phone: String(body.phone || '').trim(),
+    phone: phone,
     company: String(body.company || '').trim(),
     reason: String(body.reason || '').trim(),
     event_type: String(body.event_type || '').trim(),
@@ -96,6 +109,15 @@ module.exports = async function handler(req, res) {
     guests: String(body.guests || '').trim(),
     message: String(body.message || '').trim(),
   };
+
+  // INTERIM: a Google Sheet script deployed before the Phone / Consent columns existed
+  // only writes Submitted · Email · Name for signups and would silently drop the number.
+  // Until the sheet script is re-deployed from docs/google-sheet-webhook.gs, carry the
+  // number and consent in the Name cell too so nothing is lost. Remove once re-deployed.
+  if (formType === 'waitlist') {
+    record.fullName = name;
+    record.name = name + ' | ' + phone + ' | consent yes';
+  }
 
   try {
     // Sheet is the source of truth; email is best-effort if configured.

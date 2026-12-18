@@ -35,7 +35,7 @@
   "email": "info@nudesyogurt.com",
   "priceRange": "$$",
   "servesCuisine": ["Frozen Yogurt", "Dessert", "Mediterranean"],
-  "address": { "@type": "PostalAddress", "streetAddress": "165 S Crescent Heights Blvd", "addressLocality": "Los Angeles", "addressRegion": "CA", "postalCode": "90048", "addressCountry": "US" },
+  "address": { "@type": "PostalAddress", "streetAddress": "163 S Crescent Heights Blvd", "addressLocality": "Los Angeles", "addressRegion": "CA", "postalCode": "90048", "addressCountry": "US" },
   "openingHours": ["Mo-Th 14:00-23:00", "Fr-Su 12:00-24:00"],
   "areaServed": { "@type": "City", "name": "Los Angeles" },
   "sameAs": ["https://instagram.com/nudesyogurt"]
@@ -76,6 +76,8 @@
   .tag{font-family:var(--display);font-weight:400;color:var(--champ);font-size:clamp(1.02rem,2.8vw,1.34rem);letter-spacing:.04em;margin-top:clamp(.9rem,2.2vh,1.35rem)}
   .sub{max-width:33ch;margin:clamp(1.1rem,2.6vh,1.6rem) auto 0;font-weight:300;line-height:1.65;font-size:clamp(.93rem,2vw,1.02rem);color:color-mix(in srgb,var(--oat) 66%,transparent)}
 
+  .legal{align-self:center;margin:0 0 1.6rem;font-family:var(--display);font-weight:500;font-size:.72rem;letter-spacing:.04em;text-transform:lowercase;text-decoration:none;color:color-mix(in srgb,var(--oat) 50%,transparent)}
+  .legal:hover,.legal:focus-visible{color:var(--champ);outline:none}
   .hero-cta{margin:clamp(1.4rem,3.2vh,2rem) auto 0;max-width:392px;width:100%;display:flex;flex-direction:column;align-items:center;gap:.8rem}
   .cta-join{width:100%;cursor:pointer;border:0;font-family:var(--display);font-weight:600;font-size:1.02rem;text-transform:lowercase;letter-spacing:.02em;color:var(--choc);background:var(--oat);border-radius:var(--pill);padding:1em 2em;
     box-shadow:0 12px 30px -14px rgba(0,0,0,.5);transition:background .3s,transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s}
@@ -174,6 +176,7 @@
   @media (min-width:960px){
     body{overflow:hidden}
     .split{flex-direction:row;height:100svh}
+    .legal{position:absolute;right:clamp(1.8rem,2.5vw,2.4rem);bottom:.5rem;margin:0}
     .brand{flex:0 0 clamp(360px,40vw,520px);min-width:0;justify-content:center;align-items:flex-start;text-align:left;
       padding:clamp(2.5rem,4vw,3.5rem);margin-left:clamp(.5rem,3vw,2.5rem);max-height:100svh;overflow-y:auto;scrollbar-width:none}
     .brand::-webkit-scrollbar{display:none}
@@ -233,6 +236,9 @@
   .cform textarea{min-height:92px;resize:vertical}
   .cform .btn{width:100%;cursor:pointer;border:0;margin-top:.3rem;font-family:var(--display);font-weight:600;font-size:.95rem;text-transform:lowercase;letter-spacing:.03em;color:var(--choc);background:var(--oat);border-radius:var(--pill);padding:.85em 1.5em;transition:background .3s}
   .cform .btn:hover{background:var(--champ)}
+  .cform label.consent{display:flex;gap:.65rem;align-items:flex-start;margin:.15rem 0 0;font-family:var(--body);font-weight:300;font-size:.72rem;line-height:1.5;letter-spacing:0;text-transform:none;color:color-mix(in srgb,var(--oat) 62%,transparent);cursor:pointer}
+  .cform label.consent input{flex:none;width:1.05rem;height:1.05rem;margin:.12rem 0 0;padding:0;accent-color:var(--oat);cursor:pointer}
+  .cform label.consent a{color:var(--oat);text-decoration:underline;text-underline-offset:2px}
   .csel{position:relative}
   .csel__btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:.5em;font-family:var(--body);font-size:.98rem;color:var(--oat);background:rgba(220,204,187,.07);border:1px solid rgba(220,204,187,.2);border-radius:12px;padding:.75em .9em;cursor:pointer;text-align:left;transition:border-color .3s}
   .csel__btn:hover,.csel[aria-expanded="true"] .csel__btn{border-color:rgba(220,204,187,.55)}
@@ -317,8 +323,7 @@
 
     <!-- ▸ Hero CTA opens the waitlist modal; forms post to /api/contact.js (Vercel -> Resend). Add RESEND_API_KEY in Vercel. -->
     <div class="hero-cta">
-      <button type="button" class="cta-join" data-open-modal="waitlistModal" aria-haspopup="dialog" aria-controls="waitlistModal">join the list</button>
-      <p class="microcopy">be first in line when the doors open. no spam, ever.</p>
+      <button type="button" class="cta-join" data-open-modal="waitlistModal" aria-haspopup="dialog" aria-controls="waitlistModal">stay in the loop</button>
     </div>
 
     <nav class="links">
@@ -330,7 +335,7 @@
 
     <div class="find">
       <span class="find__label">the shop</span>
-      <a class="addr" href="https://www.google.com/maps/search/?api=1&amp;query=165+S+Crescent+Heights+Blvd+Los+Angeles+CA+90048" target="_blank" rel="noopener"><span class="addr__line">165 S Crescent Heights Blvd</span><span class="addr__line">Los Angeles, CA 90048</span></a>
+      <a class="addr" href="https://www.google.com/maps/search/?api=1&amp;query=163+S+Crescent+Heights+Blvd+Los+Angeles+CA+90048" target="_blank" rel="noopener"><span class="addr__line">163 S Crescent Heights Blvd</span><span class="addr__line">Los Angeles, CA 90048</span></a>
       <span class="find__label find__label--hours">opening hours</span>
       <span class="hours">mon – thu · 2 pm – 11 pm</span>
       <span class="hours">fri – sun · 12 pm – 12 am</span>
@@ -358,21 +363,28 @@
     </div>
   </aside>
 
+  <a class="legal" href="/privacy.html">privacy policy</a>
+
 </main>
 
-<!-- ===== join the list (waitlist) modal ===== -->
+<!-- ===== stay in the loop (waitlist) modal ===== -->
 <div class="modal" id="waitlistModal" hidden>
   <div class="modal__overlay" data-close-modal></div>
   <div class="modal__box" role="dialog" aria-modal="true" aria-labelledby="wlTitle">
     <button class="modal__close" data-close-modal aria-label="Close">✕</button>
-    <span class="modal__label">join the list</span>
-    <h2 id="wlTitle">be first in line</h2>
-    <p class="modal__sub">we'll email you the moment the doors open, plus the little things along the way. no spam, ever.</p>
-    <form class="cform" action="/api/contact" method="POST" data-contact-form data-form-type="waitlist" data-success="you're on the list. talk soon x">
+    <span class="modal__label">stay in the loop</span>
+    <h2 id="wlTitle">don't miss a thing</h2>
+    <p class="modal__sub">events, new flavors, drops and all the cool stuff. we'll send it straight to your inbox and your phone.</p>
+    <form class="cform" action="/api/contact" method="POST" data-contact-form data-form-type="waitlist" data-success="you're in the loop. talk soon x">
       <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
-      <div><label for="w-name">your name <span class="opt">(optional)</span></label><input id="w-name" name="name" type="text" autocomplete="name"></div>
+      <div><label for="w-name">your name</label><input id="w-name" name="name" type="text" autocomplete="name" required></div>
       <div><label for="w-email">email</label><input id="w-email" name="email" type="email" autocomplete="email" required></div>
-      <button class="btn" type="submit">count me in</button>
+      <div class="cform__full"><label for="w-phone">mobile number</label><input id="w-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(310) 555-0123" pattern="[0-9+()\-. ]{10,}" title="enter a 10-digit mobile number" required></div>
+      <label class="consent cform__full" for="w-consent">
+        <input id="w-consent" name="consent" type="checkbox" value="yes" required>
+        <span>I agree to receive marketing emails and recurring automated marketing text messages from nudes at the email address and mobile number above. Consent is not a condition of purchase. Message frequency varies. Message and data rates may apply. Reply STOP to unsubscribe or HELP for help. California residents: see our <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a> for how we collect, use, share and sell your information.</span>
+      </label>
+      <button class="btn" type="submit">keep me posted</button>
     </form>
   </div>
 </div>
