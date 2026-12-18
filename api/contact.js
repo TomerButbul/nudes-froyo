@@ -110,19 +110,12 @@ module.exports = async function handler(req, res) {
     message: String(body.message || '').trim(),
   };
 
-  // Subscribers sheet columns are Date · Name · Email · Phone · Consent.
-  // The current sheet script (docs/google-sheet-webhook.gs) reads subName / subEmail /
-  // phone / consent. A sheet script deployed before that only writes
-  // [date, d.email, d.name], so for signups those two legacy keys are sent swapped
-  // (Name column, then Email column) and the Name cell also carries the number and
-  // consent, so nothing is lost. Once the sheet script is re-deployed the legacy
-  // keys are ignored and can be removed here.
+  // Subscribers sheet columns are Date · Name · Email · Phone · Consent; the sheet
+  // script (docs/google-sheet-webhook.gs) reads subName / subEmail / phone / consent.
   if (formType === 'waitlist') {
     record.subName = name;
     record.subEmail = email;
     record.consent = 'Yes';
-    record.email = name + ' | ' + phone + ' | consent yes';
-    record.name = email;
   }
 
   try {
