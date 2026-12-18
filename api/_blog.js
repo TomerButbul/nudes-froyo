@@ -311,7 +311,7 @@ function renderArticle(p) {
     '</div></header>' +
     '<div class="wrap article-body"><div class="post">' + parseBody(p.body) + '</div>' +
     '<div class="endcta"><h3>opening soon in los angeles</h3>' +
-    '<p>Be first in line when the doors open at 165 S Crescent Heights Blvd.</p>' +
+    '<p>Be first in line when the doors open at 163 S Crescent Heights Blvd.</p>' +
     '<a class="btn" href="/">join the list →</a></div>' +
     '<div class="article-share"><span>share</span>' +
     '<a href="https://twitter.com/intent/tweet?text=' + encodeURIComponent(p.title) + '&url=' + encodeURIComponent(url) + '" target="_blank" rel="noopener">twitter</a>' +
