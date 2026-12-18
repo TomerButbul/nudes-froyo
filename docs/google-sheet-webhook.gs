@@ -20,7 +20,7 @@
  *
  * That's it. The tabs below are created automatically on the first
  * submission of each type:
- *   • "Waitlist"      ← join-the-list signups
+ *   • "Waitlist"      ← stay-in-the-loop signups (Date · Name · Email · Phone · Consent)
  *   • "Partnerships"  ← partnerships & press form
  *   • "Events"        ← events / collab inquiries (events page)
  *
@@ -36,8 +36,9 @@
 var TABS = {
   waitlist: {
     name: 'Waitlist',
-    headers: ['Submitted', 'Email', 'Name', 'Phone', 'Consent (email + text)'],
-    row: function (d) { return [new Date(d.submittedAt), d.email, d.fullName || d.name, d.phone, d.consent]; }
+    headers: ['Date', 'Name', 'Email', 'Phone', 'Consent'],
+    // "'" keeps the number as text so a leading + or 0 survives.
+    row: function (d) { return [new Date(d.submittedAt), d.subName, d.subEmail, d.phone ? "'" + d.phone : '', d.consent]; }
   },
   partnership: {
     name: 'Partnerships',
