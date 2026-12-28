@@ -132,25 +132,43 @@
   .tile--cta:hover .mono{transform:scale(1.06)}
   .tile--cta b{font-size:1.2rem}
   .tile__cta-sub{font-family:var(--display);font-weight:500;font-size:.82rem;letter-spacing:.02em;color:color-mix(in srgb,var(--oat) 68%,transparent)}
-  /* live feed tiles — real reel thumbnails (9:16, no crop) from the Behold JSON */
-  .tile--live{background:var(--espresso)}
-  .tile__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:0;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
-  .tile__vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;opacity:0;pointer-events:none;background:var(--espresso);transition:opacity .35s ease}
-  .tile--live.is-playing .tile__vid{opacity:1}
-  .tile--live::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
-    background:linear-gradient(to top,rgba(24,13,6,.4),transparent 42%)}
-  .tile--live:hover .tile__img{transform:scale(1.04)}
-  /* feed carousel arrows */
-  .feed__nav{position:absolute;inset:0;pointer-events:none;z-index:5}
-  .feed__arrow{position:absolute;top:calc(50% + 1.2rem);transform:translateY(-50%);pointer-events:auto;width:46px;height:46px;border-radius:50%;
-    display:grid;place-items:center;cursor:pointer;border:0;color:var(--choc);background:rgba(232,220,196,.9);
-    box-shadow:0 14px 30px -12px rgba(0,0,0,.55);backdrop-filter:blur(6px);transition:opacity .3s,transform .3s,background .3s}
-  .feed__arrow svg{width:20px;height:20px}
-  .feed__arrow--prev{left:.4rem}
-  .feed__arrow--next{right:.4rem}
-  .feed__arrow:hover{background:var(--oat);transform:translateY(-50%) scale(1.07)}
-  .feed__arrow.is-hidden{opacity:0;pointer-events:none}
-  @media (max-width:640px){.feed__nav{display:none}}
+  /* live feed, "now showing" — feed.js builds this from the Behold JSON and hides the fallback track */
+  .feed__track[hidden]{display:none}
+  .show{display:flex;flex-direction:column;align-items:center;gap:1.1rem;max-width:640px;width:100%;margin:0 auto;min-width:0}
+  .show__main{width:min(100%,320px);display:flex;flex-direction:column;gap:.6rem;min-width:0}
+  .show__bars{display:flex;gap:4px}
+  .show__bars span{flex:1;height:3px;border-radius:3px;background:rgba(220,204,187,.22);overflow:hidden}
+  .show__bars i{display:block;height:100%;width:0;background:var(--oat)}
+  .show__bars .is-done i{width:100%}
+  .show__bars .is-now i{animation:showfill 5s linear forwards}
+  .show.is-paused .show__bars .is-now i{animation-play-state:paused}
+  @keyframes showfill{to{width:100%}}
+  .show__stage{position:relative;display:block;aspect-ratio:9/16;border-radius:26px;overflow:hidden;background:var(--espresso);color:var(--cream);text-decoration:none;
+    box-shadow:0 14px 30px -22px rgba(0,0,0,.55),inset 0 0 0 1px rgba(220,204,187,.14);transition:transform .5s cubic-bezier(.2,.7,.2,1),box-shadow .5s cubic-bezier(.2,.7,.2,1)}
+  .show__stage:hover{transform:translateY(-4px);box-shadow:0 34px 60px -26px rgba(0,0,0,.62),inset 0 0 0 1px rgba(220,204,187,.14)}
+  .show__bg{position:absolute;inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(22px) brightness(.72);z-index:0}
+  .show__img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;z-index:1;animation:showin .6s cubic-bezier(.2,.7,.2,1) both}
+  .show__img--fill{object-fit:cover}
+  @keyframes showin{from{opacity:0;transform:scale(1.03)}to{opacity:1;transform:none}}
+  .show__vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;opacity:0;pointer-events:none;transition:opacity .35s ease}
+  .show__vid.is-playing{opacity:1}
+  .show__stage::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to top,rgba(24,13,6,.78),rgba(24,13,6,.18) 38%,transparent 55%)}
+  .show__new{position:absolute;top:14px;left:14px;z-index:3;font-family:var(--display);font-weight:600;font-size:.68rem;letter-spacing:.05em;text-transform:lowercase;
+    background:var(--cream);color:var(--choc);padding:.3em .8em;border-radius:var(--pill)}
+  .show__cap{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:1.1rem 1.15rem;display:flex;flex-direction:column;gap:.4rem;text-align:left}
+  .show__cap-text{font-size:.88rem;line-height:1.45;text-transform:lowercase;color:var(--cream);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .show__cap-meta{font-family:var(--display);font-weight:500;font-size:.74rem;letter-spacing:.02em;text-transform:lowercase;color:color-mix(in srgb,var(--champ) 88%,transparent)}
+  .show__list{width:100%;display:flex;flex-direction:column;gap:.45rem;min-width:0}
+  .show__label{font-family:var(--display);font-weight:500;font-size:.68rem;letter-spacing:.06em;text-transform:lowercase;color:var(--taupe);margin-bottom:.1rem}
+  .show__row{display:flex;align-items:center;gap:.85rem;width:100%;padding:.5rem;border-radius:18px;border:1px solid transparent;background:rgba(220,204,187,.05);
+    color:var(--oat);text-align:left;font:inherit;cursor:pointer;transition:background .3s,border-color .3s}
+  .show__row:hover{background:rgba(220,204,187,.09)}
+  .show__row.is-on{border-color:rgba(220,204,187,.4);background:rgba(220,204,187,.1)}
+  .show__thumb{width:46px;height:60px;border-radius:11px;object-fit:cover;flex-shrink:0;background:var(--espresso)}
+  .show__text{min-width:0;display:flex;flex-direction:column;gap:.15rem}
+  .show__text strong{font-family:var(--display);font-weight:500;font-size:.95rem;text-transform:lowercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .show__text span{font-size:.74rem;color:color-mix(in srgb,var(--oat) 55%,transparent)}
+  .show__row .show__new{position:static;margin-left:auto;flex-shrink:0}
 
   a:focus-visible,button:focus-visible,input:focus-visible{outline:1px solid var(--oat);outline-offset:3px}
   ::selection{background:rgba(220,204,187,.25);color:var(--cream)}
@@ -190,6 +208,16 @@
     .feed__head{max-width:none;margin:0 0 1rem}
     .feed__track{flex:1;min-height:0;min-width:0;max-width:none;margin:0;align-items:center;padding-bottom:0}
     .tile{height:min(calc(100svh - 8.5rem),86vh);width:auto;aspect-ratio:9/16}
+    .show{flex:1;min-height:0;flex-direction:row;justify-content:center;gap:clamp(1.2rem,2.4vw,2.2rem);max-width:none;margin:0}
+    .show__main{width:auto;flex:0 0 auto}
+    .show__stage{height:min(calc(100svh - 9.5rem),84vh);width:auto}
+    .show__list{flex:0 1 320px;width:auto}
+  }
+
+  @media (min-width:960px) and (max-width:1239px){
+    .show__list{flex:0 0 auto}
+    .show__label,.show__text,.show__row .show__new{display:none}
+    .show__row{width:auto;padding:.35rem}
   }
 
   /* short desktop windows: compress the brand column so it fits without scrolling */
@@ -299,6 +327,8 @@
 
   @media (prefers-reduced-motion:reduce){
     .brand>*,.feed{animation:none}
+    .show__img{animation:none}
+    .show__bars .is-now i{animation:none;width:100%}
     .form-status--ok{animation:none}
     .tile,.tile .mono,.tile__play{transition:none}
   }
@@ -349,8 +379,9 @@
       <a class="feed__handle" href="https://instagram.com/nudesyogurt" target="_blank" rel="noopener">follow @nudesyogurt →</a>
     </div>
     <!--
-      ▸ LIVE INSTAGRAM FEED — feed.js fetches the Behold JSON via /api/feed (feed-id below) and renders our own
-        reel cards into this track. Behold is just the auto-updating data source; the look is ours.
+      ▸ LIVE INSTAGRAM FEED — feed.js fetches the Behold JSON via /api/feed (feed-id below), hides this track and
+        builds "now showing" after it: the 5 newest posts, one big at a time, with a list to jump between them.
+        Behold is just the auto-updating data source; the look is ours.
         The branded tiles below are the graceful fallback shown only if the fetch fails.
     -->
     <div class="feed__track" role="list" data-feed data-feed-id="pQ5AuOeYfqpM0us18ZhW">

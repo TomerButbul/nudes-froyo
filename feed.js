@@ -1,150 +1,199 @@
-// nudes — live Instagram feed, our own cards.
+// nudes — live Instagram feed, "now showing".
 // Fetches the Behold JSON feed through our cached /api/feed proxy (keeps us under
-// Behold's free monthly limit) and renders each post into an on-brand tall reel
-// tile (the 3 newest videos, then a "see the feed" tile):
-//   • poster = the reel's native 9:16 thumbnail (matches the tile — no crop),
-//     falling back to Behold's permanent square crop only if it fails to load;
-//   • on desktop hover, a muted looping <video> lazy-loads and plays;
-//   • the whole tile links to the actual reel.
+// Behold's free monthly limit) and shows the 5 newest posts one at a time:
+//   • the newest post plays big (reels play muted, photos sit on a blurred copy of
+//     themselves so nothing is cropped), then the show moves on by itself;
+//   • progress bars on top show where we are; the list beside it lets you jump;
+//   • the big post links to the actual post on Instagram;
+//   • the show waits while you hover it, while the tab is in the background and
+//     while it is scrolled out of view;
+//   • every 10 minutes the feed is asked again, and a new post goes to the front.
+// With "reduce motion" on, nothing moves by itself: pick posts from the list.
 // If the fetch fails, the static fallback tiles already in the markup stay put.
 (function () {
-  var SVGNS = 'http://www.w3.org/2000/svg';
   var track = document.querySelector('[data-feed]');
   if (!track) return;
-  var id = track.getAttribute('data-feed-id');
-  if (!id) return;
-  var canHover = !!(window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches);
 
-  function playBadge() {
-    var span = document.createElement('span');
-    span.className = 'tile__play';
-    var svg = document.createElementNS(SVGNS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'currentColor'); svg.setAttribute('aria-hidden', 'true');
-    var p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', 'M8 5v14l11-7z');
-    svg.appendChild(p); span.appendChild(svg);
-    return span;
+  var COUNT = 5;                 // posts in the show
+  var PHOTO_MS = 5000;           // how long a photo stays up
+  var REEL_MS = 9000;            // how long a reel stays up
+  var NEW_MS = 3 * 86400000;     // "new" tag for posts younger than 3 days
+  var REFRESH_MS = 10 * 60000;   // ask for new posts this often
+  var PROFILE = 'https://instagram.com/nudesyogurt';
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var posts = [], current = 0, signature = '';   // posts: [{ post, src, tall }]
+  var root = null, bars = null, stage = null, list = null, video = null;
+  var hovering = false, offscreen = false;
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
   }
-
-  function tile(post) {
-    var sizes = post.sizes || {};
-    var square = (sizes.large && sizes.large.mediaUrl) || (sizes.medium && sizes.medium.mediaUrl) || '';
-    var poster = post.thumbnailUrl || square;           // 9:16 native frame, no crop
-    if (!poster) return null;
-    var isVideo = post.mediaType === 'VIDEO' || post.isReel;
-
-    var a = document.createElement('a');
-    a.className = 'tile tile--live';
-    a.href = post.permalink || 'https://instagram.com/nudesyogurt';
-    a.target = '_blank'; a.rel = 'noopener';
-    a.setAttribute('role', 'listitem');
-    a.setAttribute('aria-label', (post.prunedCaption || 'nudes on Instagram').slice(0, 90));
-
-    var img = document.createElement('img');
-    img.className = 'tile__img'; img.src = poster; img.loading = 'lazy'; img.decoding = 'async';
-    img.alt = post.prunedCaption || 'nudes on Instagram';
-    // if the (temporary) Instagram thumbnail 404s, fall back to Behold's permanent square
-    img.addEventListener('error', function () {
-      if (square && img.src !== square) img.src = square;
+  function isVideo(p) { return p.mediaType === 'VIDEO' || !!p.isReel; }
+  function square(p) {
+    var s = p.sizes || {};
+    return (s.large && s.large.mediaUrl) || (s.medium && s.medium.mediaUrl) || (s.full && s.full.mediaUrl) || '';
+  }
+  // reels: the native 9:16 frame; photos and albums: Behold's permanent copy
+  function poster(p) { return isVideo(p) ? (p.thumbnailUrl || square(p)) : (square(p) || p.mediaUrl || ''); }
+  function small(p) { var s = p.sizes || {}; return (s.small && s.small.mediaUrl) || square(p) || p.thumbnailUrl || ''; }
+  function caption(p) { return String(p.prunedCaption || p.caption || '').replace(/\s+/g, ' ').trim(); }
+  function when(p) {
+    // Instagram writes "+0000"; Safari only reads "+00:00"
+    var t = Date.parse(String(p.timestamp || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+    return isNaN(t) ? 0 : t;
+  }
+  function ago(p) {
+    var t = when(p); if (!t) return '';
+    var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    if (m < 1440) return Math.round(m / 60) + ' h ago';
+    if (m < 43200) return Math.round(m / 1440) + ' d ago';
+    if (m < 525600) return Math.round(m / 43200) + ' mo ago';
+    return Math.round(m / 525600) + ' y ago';
+  }
+  function isNew(p) { var t = when(p); return !!t && Date.now() - t < NEW_MS; }
+  // Picture links can die (Instagram's are temporary, Behold's can fail), so every post is
+  // test-loaded first: the reel's 9:16 frame, then Behold's square. A post with no picture
+  // that loads is left out of the show instead of leaving an empty frame.
+  function tryImage(url) {
+    return new Promise(function (resolve) {
+      if (!url) return resolve(false);
+      var im = new Image(), timer = setTimeout(function () { resolve(false); }, 8000);
+      im.onload = function () { clearTimeout(timer); resolve(true); };
+      im.onerror = function () { clearTimeout(timer); resolve(false); };
+      im.src = url;
     });
-    a.appendChild(img);
+  }
+  function ready(p) {
+    var first = poster(p), second = square(p);
+    return tryImage(first).then(function (ok) {
+      if (ok) return { post: p, src: first, tall: isVideo(p) && first === p.thumbnailUrl };
+      if (!second || second === first) return null;
+      return tryImage(second).then(function (ok2) { return ok2 ? { post: p, src: second, tall: false } : null; });
+    });
+  }
 
-    if (isVideo) a.appendChild(playBadge());
+  function paused() { return hovering || offscreen || document.hidden; }
+  function applyPause() {
+    if (!root) return;
+    var p = paused();
+    root.classList.toggle('is-paused', p);
+    if (video) { if (p) video.pause(); else play(video); }
+  }
+  function play(v) { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); }
 
-    // desktop hover -> lazy-load + play the muted reel
-    if (canHover && isVideo && post.mediaUrl) {
-      var vid = null;
-      a.addEventListener('mouseenter', function () {
-        if (!vid) {
-          vid = document.createElement('video');
-          vid.className = 'tile__vid';
-          vid.muted = true; vid.loop = true; vid.playsInline = true;
-          vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
-          vid.preload = 'auto'; vid.src = post.mediaUrl;
-          a.insertBefore(vid, a.querySelector('.tile__play') || null);
-        }
-        try { vid.currentTime = 0; } catch (e) {}
-        var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {});
-        a.classList.add('is-playing');
-      });
-      a.addEventListener('mouseleave', function () {
-        if (vid) vid.pause();
-        a.classList.remove('is-playing');
-      });
+  function build() {
+    root = el('div', 'show');
+    var main = el('div', 'show__main');
+    bars = el('div', 'show__bars'); bars.setAttribute('aria-hidden', 'true');
+    stage = el('a', 'show__stage'); stage.target = '_blank'; stage.rel = 'noopener';
+    main.appendChild(bars); main.appendChild(stage);
+    list = el('div', 'show__list');
+    root.appendChild(main); root.appendChild(list);
+
+    // the bar finishing is what moves the show on, so a paused bar is a paused show
+    bars.addEventListener('animationend', function () { show((current + 1) % posts.length); });
+    list.addEventListener('click', function (e) {
+      var row = e.target.closest && e.target.closest('[data-i]');
+      if (row) show(+row.getAttribute('data-i'));
+    });
+    stage.addEventListener('mouseenter', function () { hovering = true; applyPause(); });
+    stage.addEventListener('mouseleave', function () { hovering = false; applyPause(); });
+    document.addEventListener('visibilitychange', applyPause);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(function (entries) {
+        offscreen = !entries[entries.length - 1].isIntersecting; applyPause();
+      }, { threshold: 0.25 }).observe(stage);
     }
-    return a;
+
+    track.hidden = true;
+    track.parentNode.insertBefore(root, track.nextSibling);
   }
 
-  function chevron(dir) {
-    var svg = document.createElementNS(SVGNS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '2.2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
-    var p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', dir === 'prev' ? 'M15 18l-6-6 6-6' : 'M9 6l6 6-6 6');
-    svg.appendChild(p); return svg;
+  function renderList() {
+    list.textContent = '';
+    list.appendChild(el('span', 'show__label', 'latest posts'));
+    posts.forEach(function (item, i) {
+      var p = item.post;
+      var row = el('button', 'show__row'); row.type = 'button'; row.setAttribute('data-i', i);
+      var img = el('img', 'show__thumb'); img.src = small(p) || item.src; img.alt = ''; img.decoding = 'async';
+      img.addEventListener('error', function () { if (img.src !== item.src) img.src = item.src; });
+      var text = el('span', 'show__text');
+      text.appendChild(el('strong', '', caption(p) || 'nudes on instagram'));
+      text.appendChild(el('span', '', (isVideo(p) ? 'reel · ' : '') + ago(p)));
+      row.appendChild(img); row.appendChild(text);
+      if (isNew(p)) row.appendChild(el('span', 'show__new', 'new'));
+      list.appendChild(row);
+    });
   }
 
-  function setupNav(track) {
-    // vertical wheel -> horizontal scroll while hovering the strip
-    track.addEventListener('wheel', function (e) {
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { track.scrollLeft += e.deltaY; e.preventDefault(); }
-    }, { passive: false });
+  function show(i) {
+    current = i;
+    var item = posts[i], p = item.post, src = item.src, text = caption(p);
 
-    var feed = track.closest('.feed');
-    if (!feed) return;
-    var nav = document.createElement('div'); nav.className = 'feed__nav';
-    var prev = document.createElement('button'); prev.type = 'button'; prev.className = 'feed__arrow feed__arrow--prev'; prev.setAttribute('aria-label', 'previous posts'); prev.appendChild(chevron('prev'));
-    var next = document.createElement('button'); next.type = 'button'; next.className = 'feed__arrow feed__arrow--next'; next.setAttribute('aria-label', 'more posts'); next.appendChild(chevron('next'));
-    nav.appendChild(prev); nav.appendChild(next); feed.appendChild(nav);
+    bars.textContent = '';
+    posts.forEach(function (_item, n) {
+      var bar = el('span', n < i ? 'is-done' : (n === i ? 'is-now' : ''));
+      var fill = el('i');
+      if (n === i) fill.style.animationDuration = (isVideo(p) ? REEL_MS : PHOTO_MS) + 'ms';
+      bar.appendChild(fill); bars.appendChild(bar);
+    });
 
-    function step(dir) { track.scrollBy({ left: dir * Math.round(track.clientWidth * 0.85), behavior: 'smooth' }); }
-    prev.addEventListener('click', function () { step(-1); });
-    next.addEventListener('click', function () { step(1); });
+    stage.textContent = ''; video = null;
+    stage.href = p.permalink || PROFILE;
+    stage.setAttribute('aria-label', (text || 'nudes on Instagram').slice(0, 90) + ' (opens Instagram)');
+    var bg = el('img', 'show__bg'); bg.src = src; bg.alt = ''; bg.setAttribute('aria-hidden', 'true');
+    var img = el('img', 'show__img' + (item.tall ? ' show__img--fill' : '')); img.src = src; img.alt = text || 'nudes on Instagram'; img.decoding = 'async';
+    stage.appendChild(bg); stage.appendChild(img);
 
-    function update() {
-      var max = track.scrollWidth - track.clientWidth - 2;
-      var atStart = track.scrollLeft <= 2, atEnd = track.scrollLeft >= max;
-      prev.classList.toggle('is-hidden', atStart);
-      next.classList.toggle('is-hidden', atEnd);
-      // directional edge fade: fade only the side(s) with hidden content
-      track.dataset.edge = atStart ? 'start' : (atEnd ? 'end' : 'mid');
+    if (isVideo(p) && p.mediaUrl && !reduceMotion) {
+      video = el('video', 'show__vid');
+      video.muted = true; video.loop = true; video.playsInline = true;
+      video.setAttribute('muted', ''); video.setAttribute('playsinline', '');
+      video.preload = 'auto'; video.src = p.mediaUrl;
+      var v = video;
+      v.addEventListener('playing', function () { v.classList.add('is-playing'); });
+      stage.appendChild(v);
     }
-    track.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    update();
+    if (isNew(p)) stage.appendChild(el('span', 'show__new', 'new'));
+    var cap = el('span', 'show__cap');
+    if (text) cap.appendChild(el('span', 'show__cap-text', text));
+    cap.appendChild(el('span', 'show__cap-meta', [ago(p), 'see it on instagram →'].filter(Boolean).join(' · ')));
+    stage.appendChild(cap);
+
+    [].forEach.call(list.querySelectorAll('[data-i]'), function (row) {
+      var on = +row.getAttribute('data-i') === i;
+      row.classList.toggle('is-on', on);
+      if (on) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
+    });
+    applyPause();
   }
 
-  function monogram() {
-    var svg = document.createElementNS(SVGNS, 'svg');
-    svg.setAttribute('class', 'mono'); svg.setAttribute('viewBox', '289.23 392.4 370.35 221.32');
-    svg.setAttribute('fill', 'currentColor'); svg.setAttribute('aria-hidden', 'true');
-    var p = document.createElementNS(SVGNS, 'path');
-    p.setAttribute('d', 'M 592.859375 397.042969 L 592.007812 515.667969 C 592.007812 541.304688 578.988281 557.175781 549.671875 557.175781 C 520.386719 557.175781 507.367188 541.304688 507.367188 515.667969 L 507.304688 515.523438 L 507.304688 490.457031 C 507.304688 421.285156 465.796875 392.402344 398.25 392.402344 C 330.738281 392.402344 289.230469 421.285156 289.230469 490.457031 L 289.230469 608.023438 L 355.949219 608.023438 L 355.949219 490.457031 C 355.949219 464.816406 368.964844 448.949219 398.25 448.949219 C 427.570312 448.949219 440.585938 464.816406 440.585938 490.457031 L 440.648438 490.566406 L 440.648438 515.667969 C 440.648438 584.835938 482.15625 613.722656 549.671875 613.722656 C 617.214844 613.722656 658.722656 584.835938 658.722656 515.667969 L 659.578125 397.042969 Z');
-    svg.appendChild(p); return svg;
-  }
-  function ctaTile() {
-    var a = document.createElement('a');
-    a.className = 'tile tile--cta'; a.href = 'https://instagram.com/nudesyogurt';
-    a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('role', 'listitem'); a.setAttribute('aria-label', 'see the full feed on Instagram');
-    a.appendChild(monogram());
-    var b = document.createElement('b'); b.textContent = 'see the feed';
-    var sub = document.createElement('span'); sub.className = 'tile__cta-sub'; sub.textContent = '@nudesyogurt →';
-    a.appendChild(b); a.appendChild(sub);
-    return a;
+  function load() {
+    return fetch('/api/feed')
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (data) {
+        var all = (data && data.posts) || [];
+        var sig = all.map(function (p) { return p.id || p.permalink; }).join('|');
+        if (!all.length || sig === signature) return;    // nothing new: keep what is on screen
+        return Promise.all(all.map(ready)).then(function (checked) {
+          var fresh = checked.filter(Boolean).slice(0, COUNT);
+          if (!fresh.length) return;                     // no picture loads: keep what is on screen
+          signature = sig; posts = fresh;
+          if (!root) build();
+          renderList();
+          show(0);
+        });
+      });
   }
 
-  fetch('/api/feed')
-    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-    .then(function (data) {
-      var posts = (data && data.posts) || [];
-      if (!posts.length) return; // keep the static fallback
-      // only the 3 newest videos (Behold lists newest first); newest posts if there are no videos
-      var videos = posts.filter(function (p) { return p.mediaType === 'VIDEO' || p.isReel; });
-      var frag = document.createDocumentFragment();
-      (videos.length ? videos : posts).slice(0, 3).forEach(function (p) { var t = tile(p); if (t) frag.appendChild(t); });
-      frag.appendChild(ctaTile());
-      track.textContent = '';        // clear fallback tiles
-      track.appendChild(frag);
-      track.setAttribute('data-feed-ready', '1');
-      setupNav(track);
-    })
-    .catch(function () { /* leave the static fallback tiles in place */ });
+  load().catch(function () { /* leave the static fallback tiles in place */ });
+  setInterval(function () {
+    if (!document.hidden) load().catch(function () { /* keep showing what we have */ });
+  }, REFRESH_MS);
 })();
